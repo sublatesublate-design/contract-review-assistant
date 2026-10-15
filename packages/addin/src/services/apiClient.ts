@@ -62,6 +62,19 @@ export interface ChatStreamCallbacks {
     onError: (err: string, errorType?: ReviewErrorType) => void;
 }
 
+export interface ModelDetectionRequest {
+    provider: 'claude' | 'openai' | 'ollama';
+    apiKey?: string | undefined;
+    baseUrl?: string | undefined;       // OpenAI / Anthropic 兼容接口地址。
+    ollamaBaseUrl?: string | undefined; // Ollama 服务地址。
+}
+
+export interface ModelDetectionResult {
+    models: string[];
+    /** 实际命中的模型列表地址（后端已去除查询参数与凭据）。 */
+    endpoint: string;
+}
+
 function extractErrorText(err: unknown): string {
     if (err instanceof Error) {
         return err.message || err.name;
@@ -540,6 +553,47 @@ export const apiClient = {
 
         const payload = await response.json().catch(() => ({}));
         return normalizeThinkingCapabilities(payload);
+    },
+
+    /**
+     * Detect the models an endpoint exposes, using the API Base URL and API Key
+     * typed in the settings panel. The local backend performs the read-only
+     * GET /models call and never sends a generation request.
+     */
+    async detectModels(
+        req: ModelDetectionRequest,
+        serverUrl: string = ''
+    ): Promise<ModelDetectionResult> {
+        const baseUrl = serverUrl ? serverUrl.replace(/\/$/, '') : window.location.origin;
+        let response: Response;
+        try {
+            response = await fetch(`${baseUrl}/api/models/detect`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(req),
+            });
+        } catch {
+            throw new Error('无法连接本地后端服务，请确认后端已启动，且服务地址填写正确。');
+        }
+
+        if (!response.ok) {
+            let message = '';
+            try {
+                const payload = await response.json() as Record<string, unknown>;
+                message = toStringValue(payload['error'] ?? payload['message'] ?? payload['detail']);
+            } catch {
+                message = await response.text().catch(() => '');
+            }
+            throw new Error(message || (`检测模型失败 (HTTP ${response.status})`));
+        }
+
+        const payload = await response.json().catch(() => ({})) as { models?: unknown; endpoint?: unknown };
+        return {
+            models: Array.isArray(payload.models)
+                ? payload.models.filter((model): model is string => typeof model === 'string' && model.trim().length > 0)
+                : [],
+            endpoint: toStringValue(payload.endpoint),
+        };
     },
 
     /**

@@ -11,6 +11,7 @@ import type { LegalDocumentType } from '../../../types/legalDocument';
 import { CLAUDE_MODELS, OPENAI_MODELS, DEFAULT_MODELS } from '../../../constants/models';
 import { DEFAULT_THINKING, normalizeThinkingConfig } from '../../../constants/thinking';
 import ThinkingSettings, { isThinkingSaveBlocked, type ThinkingCapabilityReport } from './ThinkingSettings';
+import ModelDetection from './ModelDetection';
 
 const PROVIDERS: { id: ProviderType; label: string; description: string }[] = [
     { id: 'claude', label: 'Anthropic', description: 'Claude 系列模型' },
@@ -122,6 +123,18 @@ export default function SettingsPanel() {
         }
     }, [currentProvider, settings.models, resetPendingThinking]);
 
+    /** 点选检测到的模型后，与手动输入同样处理：写入模型框并重置未保存的思考设置。 */
+    const applyDetectedModel = useCallback((model: string) => {
+        const ref = currentProvider === 'claude'
+            ? claudeModelRef
+            : currentProvider === 'openai' ? openaiModelRef : ollamaModelRef;
+        if (ref.current) ref.current.value = model;
+        setCurrentModelInput(model);
+        if (model.trim() !== (settings.models[currentProvider] || '').trim()) {
+            resetPendingThinking('模型已变更，思考设置已恢复默认策略：已适配模型开启，等级采用推荐值，保存后生效。');
+        }
+    }, [currentProvider, settings.models, resetPendingThinking]);
+
     const thinkingSaveBlocked = isThinkingSaveBlocked(currentThinking, thinkingReport);
 
     const handleSave = () => {
@@ -193,6 +206,12 @@ export default function SettingsPanel() {
                                 <datalist id="claude-models-list">
                                     {CLAUDE_MODELS.map((m) => <option key={m} value={m} />)}
                                 </datalist>
+                                <ModelDetection
+                                    provider="claude"
+                                    serverUrl={settings.serverUrl}
+                                    getConfig={() => ({ apiKey: anthropicKeyRef.current?.value ?? '' })}
+                                    onPick={applyDetectedModel}
+                                />
                             </div>
                         </div>
                     )}
@@ -225,6 +244,15 @@ export default function SettingsPanel() {
                                 <datalist id="openai-models-list">
                                     {OPENAI_MODELS.map((m) => <option key={m} value={m} />)}
                                 </datalist>
+                                <ModelDetection
+                                    provider="openai"
+                                    serverUrl={settings.serverUrl}
+                                    getConfig={() => ({
+                                        apiKey: openaiKeyRef.current?.value ?? '',
+                                        baseUrl: baseUrlRef.current?.value ?? '',
+                                    })}
+                                    onPick={applyDetectedModel}
+                                />
                             </div>
                         </div>
                     )}
@@ -244,6 +272,12 @@ export default function SettingsPanel() {
                                 defaultValue={settings.models.ollama}
                                 placeholder={`输入已安装的模型名称，如 ${DEFAULT_MODELS.ollama}` }
                                 className="w-full text-xs border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-400 focus:outline-none"
+                            />
+                            <ModelDetection
+                                provider="ollama"
+                                serverUrl={settings.serverUrl}
+                                getConfig={() => ({ ollamaBaseUrl: ollamaBaseUrlRef.current?.value ?? '' })}
+                                onPick={applyDetectedModel}
                             />
                         </div>
                     )}

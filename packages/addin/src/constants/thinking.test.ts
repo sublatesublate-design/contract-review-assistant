@@ -126,6 +126,7 @@ test('DeepSeek grade selection works locally without any capability network requ
     assert.ok(html.includes('id="thinking-effort"'));
     assert.equal(html.includes('id="thinking-mode"'), false);
     assert.equal(html.includes('Failed to fetch'), false);
+    assert.equal(html.includes('不需要联网'), false);
     assert.ok(html.includes('value="high" selected=""'));
     assert.deepEqual(getLocalThinkingCapabilities('openai', 'deepseek-v4-pro').efforts, ['auto', 'low', 'high', 'max']);
 });

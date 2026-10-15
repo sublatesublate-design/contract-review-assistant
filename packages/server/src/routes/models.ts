@@ -3,6 +3,7 @@ import { OllamaProvider } from '../services/ai/providers/ollamaProvider';
 import type { ModelInfo } from '../types/models';
 import { z } from 'zod';
 import { getThinkingCapabilities } from '../services/ai/thinking';
+import { detectAvailableModels, ModelDetectionError } from '../services/ai/modelCatalog';
 
 export const modelsRouter: import('express').Router = Router();
 
@@ -13,6 +14,32 @@ modelsRouter.get('/thinking', (req, res) => {
         return;
     }
     res.json(getThinkingCapabilities(parsed.data.provider, parsed.data.model));
+});
+
+const DetectModelsSchema = z.object({
+    provider: z.enum(['claude', 'openai', 'ollama']),
+    apiKey: z.string().max(4096).optional(),
+    baseUrl: z.string().max(2048).optional(),
+    ollamaBaseUrl: z.string().max(2048).optional(),
+});
+
+/**
+ * POST /api/models/detect
+ * 按用户填写的接口地址与 API Key 拉取该接口可用的模型列表（只读 GET，不发送生成请求）。
+ */
+modelsRouter.post('/detect', async (req, res) => {
+    const parsed = DetectModelsSchema.safeParse(req.body);
+    if (!parsed.success) {
+        res.status(400).json({ error: '需要有效的提供商与接口信息。' });
+        return;
+    }
+    try {
+        const result = await detectAvailableModels(parsed.data);
+        res.json(result);
+    } catch (err) {
+        const status = err instanceof ModelDetectionError ? err.status : 500;
+        res.status(status).json({ error: err instanceof Error ? err.message : '检测模型失败。' });
+    }
 });
 
 /**

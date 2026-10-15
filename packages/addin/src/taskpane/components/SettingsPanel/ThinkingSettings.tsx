@@ -61,7 +61,7 @@ export default function ThinkingSettings({ value, onChange, provider, model, onC
                 <Zap size={12} />思考等级
             </h2>
             <div className="space-y-2.5 p-3 bg-gray-50 rounded-xl border border-gray-100 shadow-sm">
-                <p className="text-[10px] leading-relaxed text-gray-500">已适配模型默认开启思考，可手动调整下方等级。本地规则随插件加载，不需要联网查询。</p>
+                <p className="text-[10px] leading-relaxed text-gray-500">已适配模型默认开启思考，可手动调整下方等级。</p>
                 <div className="flex items-center gap-2">
                     <label htmlFor="thinking-effort" className="text-xs text-gray-600 font-medium whitespace-nowrap">思考等级</label>
                     <select

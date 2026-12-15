@@ -13,6 +13,30 @@ function summarizeUsage(usage: OpenAI.CompletionUsage | null | undefined) {
     };
 }
 
+const OPENCODE_USER_AGENT = 'contract-review-assistant/3.0.0';
+
+function isOpenCodeEndpoint(baseURL: string): boolean {
+    try {
+        const hostname = new URL(baseURL).hostname.toLowerCase();
+        return hostname === 'opencode.ai' || hostname.endsWith('.opencode.ai');
+    } catch {
+        return false;
+    }
+}
+
+export function buildOpenAIProviderHeaders(
+    baseURL: string,
+    sessionId?: string
+): Record<string, string> | undefined {
+    if (!isOpenCodeEndpoint(baseURL)) {
+        return undefined;
+    }
+    return {
+        'User-Agent': OPENCODE_USER_AGENT,
+        'x-opencode-session': sessionId?.trim() || crypto.randomUUID(),
+    };
+}
+
 export class OpenAIProvider implements AIProvider {
     readonly name = 'openai';
     readonly model: string;
@@ -37,10 +61,12 @@ export class OpenAIProvider implements AIProvider {
             : { max_tokens: maxTokens };
         // 使用原样传入的 baseURL，不要强制追加 /v1，但移除末尾可能的斜杠以防拼接出错
         this.baseURL = baseURL ? baseURL.replace(/\/$/, '') : 'https://api.openai.com/v1';
+        const defaultHeaders = buildOpenAIProviderHeaders(this.baseURL);
         console.log(`[OpenAIProvider] 初始化: model=${model}`);
         this.client = new OpenAI({
             apiKey,
             baseURL: this.baseURL,
+            ...(defaultHeaders ? { defaultHeaders } : {}),
         });
     }
 

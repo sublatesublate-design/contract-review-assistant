@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { OpenAIProvider } from './openaiProvider';
+import { buildOpenAIProviderHeaders, OpenAIProvider } from './openaiProvider';
 
 function setup(t: TestContext, model: string, responses: unknown[]) {
     const logs: unknown[][] = [];
@@ -150,4 +150,20 @@ test('each tool round has its own usage, without carrying previous counts into a
     assert.equal(rounds[0]?.['completionTokens'], 5);
     assert.equal(rounds[1]?.['usageAvailable'], false);
     assert.equal(rounds[1]?.['completionTokens'], null);
+});
+
+test('OpenCode endpoints automatically include application User-Agent and stable x-opencode-session header', () => {
+    const headers = buildOpenAIProviderHeaders('https://opencode.ai/inference/openai/v1');
+    assert.ok(headers);
+    assert.equal(headers['User-Agent'], 'contract-review-assistant/3.0.0');
+    assert.match(headers['x-opencode-session'] ?? '', /^[0-9a-f-]{36}$/i);
+
+    const subHeaders = buildOpenAIProviderHeaders('https://zen.opencode.ai/v1', 'session-fixed-id');
+    assert.deepEqual(subHeaders, {
+        'User-Agent': 'contract-review-assistant/3.0.0',
+        'x-opencode-session': 'session-fixed-id',
+    });
+
+    assert.equal(buildOpenAIProviderHeaders('https://api.openai.com/v1'), undefined);
+    assert.equal(buildOpenAIProviderHeaders('https://not-opencode.ai/v1'), undefined);
 });

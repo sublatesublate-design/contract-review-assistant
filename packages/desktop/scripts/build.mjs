@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { buildSync } from 'esbuild';
 import path from 'path';
 import shell from 'shelljs';
 import { fileURLToPath } from 'url';
@@ -78,6 +79,9 @@ function packageServerExe() {
 
     const packagedServerPkg = {
         ...originalServerPkg,
+        // The SDK and its transitive dependencies are already in the manager bundle.
+        dependencies: Object.fromEntries(Object.entries(originalServerPkg.dependencies)
+            .filter(([name]) => name !== '@modelcontextprotocol/sdk')),
         bin: 'dist/index.js',
         pkg: {
             scripts: 'dist/**/*.js',
@@ -104,14 +108,31 @@ function packageServerExe() {
 
 function main() {
     console.log('Building desktop package...');
-    shell.rm('-rf', exeOutDir);
+    // Preserve existing installers when rebuilding the executable.
     shell.mkdir('-p', exeOutDir);
 
     run('cmd /c npm run build:addin', projectRoot);
     run('cmd /c npm run build:server', projectRoot);
     pruneServerDistForPackaging();
     copyPackagedAssets();
-    packageServerExe();
+    // pkg cannot follow the MCP SDK's conditional exports. Resolve them for Node
+    // before packaging, then restore tsc's output for ordinary server builds.
+    const manager = path.join(serverDist, 'services/mcp/mcpManager.js');
+    const original = fs.readFileSync(manager);
+    const bundle = buildSync({
+        entryPoints: [manager],
+        platform: 'node',
+        target: 'node20',
+        format: 'cjs',
+        bundle: true,
+        write: false,
+    });
+    try {
+        fs.writeFileSync(manager, bundle.outputFiles[0].contents);
+        packageServerExe();
+    } finally {
+        fs.writeFileSync(manager, original);
+    }
 
     console.log(`Desktop EXE created: ${path.join(exeOutDir, 'ContractReviewAssistant.exe')}`);
 }

@@ -13,7 +13,8 @@ const isDesktopMode =
     process.argv.includes('--desktop') ||
     process.argv.includes('--desktop-server') ||
     !!process.env['DESKTOP_MODE'];
-const PORT = isDesktopMode ? 3000 : parseInt(process.env['PORT'] ?? '3001', 10);
+const desktopPort = process.env['CRA_DESKTOP_PORT'];
+const PORT = isDesktopMode ? Number(desktopPort ?? 3000) : parseInt(process.env['PORT'] ?? '3001', 10);
 
 const HEALTHCHECK_TIMEOUT_MS = 3000;
 const DESKTOP_LOG_DIR_NAME = 'logs';
@@ -146,7 +147,7 @@ function startDesktopServer(): void {
             process.exit(1);
         });
 
-        server.listen(PORT, () => {
+        server.listen(PORT, desktopPort ? '127.0.0.1' : undefined, () => {
             writeDesktopLog('Desktop server is listening');
             console.log('Desktop server started');
             console.log(`HTTPS: https://localhost:${PORT}`);
